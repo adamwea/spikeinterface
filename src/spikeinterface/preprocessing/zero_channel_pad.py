@@ -153,6 +153,7 @@ class ZeroChannelPaddedRecording(BaseRecording):
             assert max(channel_mapping) < num_channels, (
                 "The new mapping cannot exceed total number of channels " "in the zero-chanenl-padded recording."
             )
+            self.channel_mapping = np.asarray(channel_mapping)
         else:
             if recording.has_probe():
                 self.channel_mapping = np.argsort(recording.get_channel_locations()[:, 1])
@@ -186,8 +187,10 @@ class ZeroChannelPaddedRecordingSegment(BasePreprocessorSegment):
 
     def get_traces(self, start_frame, end_frame, channel_indices):
         traces = np.zeros((end_frame - start_frame, self.get_num_channels()))
+        # channel_mapping indexes the padded recording, not the parent, so the
+        # parent is read in its own channel order and scattered into place.
         traces[:, self.channel_mapping] = self.parent_recording_segment.get_traces(
-            start_frame=start_frame, end_frame=end_frame, channel_indices=self.channel_mapping
+            start_frame=start_frame, end_frame=end_frame, channel_indices=slice(None)
         )
         return traces[:, channel_indices]
 

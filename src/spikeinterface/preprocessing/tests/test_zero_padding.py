@@ -27,6 +27,45 @@ def test_zero_padding_channel():
     assert np.allclose(tr[:, :num_original_channels], rec.get_traces())
 
 
+def test_zero_padding_channel_with_explicit_mapping():
+    """An explicit channel_mapping must place each parent channel at its slot.
+
+    Covers the case where the mapping reaches past the parent's channel count,
+    which is the reason to pass a mapping at all — e.g. fitting several
+    recordings that each carry a different electrode subset onto one shared
+    grid.
+    """
+    num_original_channels = 4
+    num_padded_channels = 12
+    rec = generate_recording(num_channels=num_original_channels, durations=[1])
+
+    # Parent channel i lands at padded slot 4 + i: entirely past the parent's
+    # own channel count.
+    channel_mapping = [4, 5, 6, 7]
+    padded = zero_channel_pad(rec, num_channels=num_padded_channels, channel_mapping=channel_mapping)
+
+    assert padded.get_num_channels() == num_padded_channels
+
+    traces = padded.get_traces()
+    assert np.allclose(traces[:, channel_mapping], rec.get_traces())
+    untouched = [i for i in range(num_padded_channels) if i not in channel_mapping]
+    assert np.allclose(traces[:, untouched], 0)
+
+
+def test_zero_padding_channel_mapping_is_not_monotonic():
+    """A mapping that permutes as well as pads must still be honoured."""
+    rec = generate_recording(num_channels=3, durations=[1])
+    channel_mapping = [5, 0, 3]
+    padded = zero_channel_pad(rec, num_channels=6, channel_mapping=channel_mapping)
+
+    traces = padded.get_traces()
+    parent = rec.get_traces()
+    for parent_index, padded_index in enumerate(channel_mapping):
+        assert np.allclose(traces[:, padded_index], parent[:, parent_index])
+    for padded_index in (1, 2, 4):
+        assert np.allclose(traces[:, padded_index], 0)
+
+
 @pytest.fixture
 def recording():
     num_channels = 4
